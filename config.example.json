@@ -1,0 +1,12 @@
+{
+  "repo": "https://github.com/null-byte-0x/market-monitor",
+  "release": "v1.0.0",
+  "usd_to_twd_reference": 32.42,
+  "cache_ttl_seconds": 60,
+  "provenance_tiers": [
+    "公開行情",
+    "快取代理",
+    "規則試算",
+    "快照／模擬"
+  ]
+}

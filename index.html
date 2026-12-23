@@ -1,0 +1,1026 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>市場即時監控專業版 v7.1（付費級開源版）｜口徑分層、投組損益與警報規則</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #f1f5f9; --card: #ffffff; --summary: #eef2ff; --border: #cbd5e1;
+      --txt: #0f172a; --sub: #475569; --accent: #1d4ed8; --purple: #4f46e5;
+      --green: #059669; --red: #e11d48; --amber: #d97706; --pill: #e2e8f0;
+      --shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+    }
+    
+    /* 付費級多主題色票（預設：淺色金融白金） */
+    body[data-theme="light"] {
+      --bg: #f4f6fa; --card: #ffffff; --summary: #eef3ff; --border: #cbd5e1;
+      --txt: #0f172a; --sub: #475569; --accent: #1d4ed8; --purple: #4338ca;
+      --green: #059669; --red: #e11d48; --amber: #d97706; --pill: #e2e8f0;
+      --shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+    }
+    body[data-theme="paper"] {
+      --bg: #f6f4ef; --card: #fffdf9; --summary: #f2ece1; --border: #d6cfc2;
+      --txt: #1f2421; --sub: #57534e; --accent: #0f766e; --purple: #4d7c0f;
+      --green: #15803d; --red: #be123c; --amber: #b45309; --pill: #e7e2d8;
+      --shadow: 0 8px 22px rgba(31, 36, 33, 0.06);
+    }
+    body[data-theme="ice"] {
+      --bg: #eff6ff; --card: #ffffff; --summary: #e0f2fe; --border: #bae6fd;
+      --txt: #0c4a6e; --sub: #475569; --accent: #0284c7; --purple: #2563eb;
+      --green: #0d9488; --red: #e11d48; --amber: #d97706; --pill: #e0f2fe;
+      --shadow: 0 8px 24px rgba(2, 132, 199, 0.08);
+    }
+    body[data-theme="gold"] {
+      --bg: #faf7f2; --card: #ffffff; --summary: #fef3c7; --border: #e5d7b8;
+      --txt: #1c1917; --sub: #57534e; --accent: #b45309; --purple: #78350f;
+      --green: #15803d; --red: #dc2626; --amber: #d97706; --pill: #f5efe2;
+      --shadow: 0 8px 24px rgba(120, 53, 15, 0.07);
+    }
+    body[data-theme="dark"] {
+      --bg: #0b1120; --card: #111827; --summary: #1e293b; --border: #273549;
+      --txt: #f8fafc; --sub: #94a3b8; --accent: #38bdf8; --purple: #818cf8;
+      --green: #34d399; --red: #fb7185; --amber: #fbbf24; --pill: #1e293b;
+      --shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+    }
+    body[data-theme="obsidian"] {
+      --bg: #09090b; --card: #18181b; --summary: #27272a; --border: #3f3f46;
+      --txt: #fafafa; --sub: #a1a1aa; --accent: #eab308; --purple: #a855f7;
+      --green: #22c55e; --red: #f43f5e; --amber: #f59e0b; --pill: #27272a;
+      --shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
+    }
+
+    body.dark {
+      --bg: #0b1120; --card: #111827; --summary: #1e293b; --border: #273549;
+      --txt: #f8fafc; --sub: #94a3b8; --accent: #38bdf8; --purple: #818cf8;
+      --green: #34d399; --red: #fb7185; --amber: #fbbf24; --pill: #1e293b;
+      --shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+    }
+    * { box-sizing: border-box; }
+    body { margin:0; font-family:"Microsoft JhengHei UI","PingFang TC","Noto Sans TC",sans-serif; background:var(--bg); color:var(--txt); }
+    .app { max-width:1400px; margin:0 auto; padding:18px; }
+    .topbar { display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between; background:var(--card); border:1px solid var(--border); border-radius:16px; padding:14px 18px; box-shadow:var(--shadow); }
+    .brand { display:flex; align-items:center; gap:12px; }
+    .ghost { width:40px; height:40px; border-radius:12px; background:var(--summary); display:grid; place-items:center; font-size:20px; border:1px solid var(--border); }
+    .brand h1 { margin:0; font-size:18px; }
+    .brand p { margin:2px 0 0; font-size:12px; color:var(--sub); }
+    .controls { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+    button, input, select { font-family:inherit; border-radius:9px; border:1px solid var(--border); background:var(--pill); color:var(--txt); padding:7px 12px; font-size:13px; font-weight:600; cursor:pointer; }
+    button.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
+    input, select { background:var(--card); cursor:text; }
+    .status-strip { display:grid; grid-template-columns:repeat(auto-fit,minmax(175px,1fr)); gap:10px; margin-top:12px; }
+    .strip-card { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:10px 14px; box-shadow:var(--shadow); }
+    .strip-k { font-size:11px; color:var(--sub); display:flex; justify-content:space-between; align-items:center; }
+    .strip-v { font-size:17px; font-weight:800; margin-top:4px; }
+    .dot { width:8px; height:8px; border-radius:50%; display:inline-block; margin-right:5px; background:var(--green); }
+    .dot.warn { background:var(--amber); }
+    .tabs { display:flex; flex-wrap:wrap; gap:8px; margin:14px 0; align-items:center; justify-content:space-between; }
+    .tab-group { display:flex; flex-wrap:wrap; gap:8px; }
+    .tab.active { background:var(--accent); color:#fff; border-color:var(--accent); }
+    .grid { display:grid; grid-template-columns:320px 1fr; gap:16px; align-items:start; }
+    @media (max-width:980px) { .grid { grid-template-columns:1fr; } }
+    .panel { background:var(--card); border:1px solid var(--border); border-radius:16px; padding:16px; box-shadow:var(--shadow); }
+    .cards { display:flex; flex-direction:column; gap:8px; max-height:660px; overflow:auto; }
+    .card { background:var(--bg); border:1px solid var(--border); border-radius:12px; padding:11px 13px; display:flex; justify-content:space-between; align-items:center; cursor:pointer; }
+    .card.active { background:var(--summary); border-color:var(--accent); }
+    .sym { font-weight:800; font-size:14px; line-height:1.25; }
+    .sym-en { font-size: 11px; font-weight: 700; color: var(--sub); letter-spacing: 0.02em; margin-top: 1px; }
+    .detail-en { font-size: 12px; font-weight: 700; color: var(--sub); letter-spacing: 0.03em; margin-left: 4px; }
+
+    .sub { font-size:12px; color:var(--sub); margin-top:2px; }
+    .price { font-weight:800; font-size:14px; text-align:right; }
+    .up { color:var(--green); font-weight:700; font-size:12px; }
+    .down { color:var(--red); font-weight:700; font-size:12px; }
+    .toolbar-row { display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:space-between; background:var(--bg); border:1px solid var(--border); border-radius:12px; padding:8px 10px; margin-bottom:12px; }
+    .seg-group { display:inline-flex; flex-wrap:wrap; gap:4px; align-items:center; }
+    .seg-label { font-size:11px; color:var(--sub); font-weight:700; margin-right:4px; }
+    .seg-btn { padding:5px 11px; border-radius:8px; font-size:12px; background:var(--card); border:1px solid var(--border); color:var(--txt); }
+    .seg-btn.active { background:var(--accent); color:#fff; border-color:var(--accent); }
+    .ma-btn.active { background:var(--purple); color:#fff; border-color:var(--purple); }
+    .chart-box { position:relative; background:var(--bg); border:1px solid var(--border); border-radius:14px; padding:12px 12px 8px; }
+    .chart-note { font-size:11px; color:var(--sub); margin-top:6px; display:flex; justify-content:space-between; flex-wrap:wrap; gap:6px; }
+    .legend-bar { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:8px; }
+    .legend-chip { display:inline-flex; align-items:center; gap:6px; padding:4px 10px; border-radius:999px; font-size:12px; font-weight:700; background:var(--card); border:1px solid var(--border); cursor:pointer; user-select:none; }
+    .legend-chip.off { opacity:0.42; text-decoration:line-through; }
+    .swatch { width:14px; height:3px; border-radius:2px; display:inline-block; }
+    .swatch.dash { height:0; border-top:2px dashed currentColor; }
+    .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; margin-top:12px; }
+    .kpi { background:var(--bg); border:1px solid var(--border); border-radius:12px; padding:10px 12px; }
+    .kpi .k { font-size:11px; color:var(--sub); }
+    .kpi .v { font-size:15px; font-weight:800; margin-top:4px; }
+    .subnav { display:flex; flex-wrap:wrap; gap:8px; margin-top:16px; border-bottom:1px solid var(--border); padding-bottom:10px; }
+    .subnav button.active { background:var(--purple); color:#fff; border-color:var(--purple); }
+    .v4-wrap { margin-top:14px; background:var(--bg); border:1px solid var(--border); border-radius:14px; padding:16px; }
+    .summary-3 { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:10px; margin-top:10px; }
+    .sum-card { background:var(--card); border:1px solid var(--border); border-left:4px solid var(--accent); border-radius:12px; padding:12px; font-size:13px; line-height:1.55; }
+    .metric-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(230px,1fr)); gap:10px; margin-top:12px; }
+    .m-card { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:12px; }
+    .m-card.highlight { border:2px solid var(--accent); }
+    .m-card.alert { border:2px solid var(--red); }
+    .m-val { font-size:21px; font-weight:800; margin:6px 0 4px; }
+    .badge { display:inline-block; padding:2px 8px; border-radius:999px; font-size:11px; font-weight:700; background:var(--pill); color:var(--accent); }
+    .calc-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(165px,1fr)); gap:10px; margin-top:10px; }
+    .field label { display:block; font-size:12px; color:var(--sub); margin-bottom:4px; }
+    .field input, .field select { width:100%; }
+    .alert-log { margin-top:12px; background:var(--card); border:1px solid var(--border); border-radius:12px; padding:12px; font-size:12px; max-height:200px; overflow:auto; }
+    .dual-grid { display:grid; grid-template-columns:1.1fr 1fr; gap:12px; margin-top:12px; }
+    @media (max-width:980px) { .dual-grid { grid-template-columns:1fr; } }
+    table { width:100%; border-collapse:collapse; margin-top:10px; background:var(--card); border-radius:12px; overflow:hidden; font-size:13px; }
+    th, td { padding:9px 10px; border-bottom:1px solid var(--border); text-align:left; }
+    th { background:var(--summary); font-weight:800; }
+    .bar-track { height:8px; background:var(--pill); border-radius:999px; overflow:hidden; margin-top:4px; }
+    .bar-fill { height:100%; background:var(--accent); }
+    .hidden { display:none; }
+    
+    .fg-grid { display:grid; grid-template-columns:1fr 1.2fr; gap:12px; margin-top:12px; }
+    @media (max-width:980px) { .fg-grid { grid-template-columns:1fr; } }
+    .fg-gauge-wrap { display:flex; flex-direction:column; align-items:center; justify-content:center; padding:8px 0; }
+    .fg-score { font-size:32px; font-weight:900; margin-top:-36px; }
+    .fg-label { font-size:13px; color:var(--sub); font-weight:700; }
+    .fg-row { display:flex; justify-content:space-between; align-items:center; padding:8px 0; border-bottom:1px solid var(--border); font-size:13px; }
+    .fg-row:last-child { border-bottom:none; }
+    .pill-red { background:#fee2e2; color:#b91c1c; padding:3px 10px; border-radius:999px; font-weight:800; font-size:12px; }
+    .pill-green { background:#dcfce7; color:#15803d; padding:3px 10px; border-radius:999px; font-weight:800; font-size:12px; }
+    .peak-bar-wrap { display:flex; align-items:center; gap:8px; min-width:140px; }
+    .peak-bar-track { flex:1; height:7px; background:var(--pill); border-radius:999px; overflow:hidden; }
+    .peak-bar-fill { height:100%; background:#10b981; }
+    .peak-hdr { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; margin-top:14px; }
+    .peak-scale { display:flex; align-items:center; gap:6px; font-size:12px; font-weight:700; }
+    .peak-seg { width:18px; height:8px; border-radius:2px; }
+
+    
+    .ad-slot {
+      border: 1.5px dashed var(--border);
+      background: var(--summary);
+      color: var(--sub);
+      border-radius: 12px;
+      padding: 10px 14px;
+      text-align: center;
+      font-size: 12px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      margin-top: 12px;
+      transition: opacity 0.2s;
+    }
+    .ad-slot .ad-tag {
+      background: var(--pill);
+      color: var(--txt);
+      padding: 2px 7px;
+      border-radius: 6px;
+      font-size: 10px;
+      letter-spacing: 0.04em;
+    }
+    .ad-top { min-height: 58px; }
+    .ad-sidebar { min-height: 120px; flex-direction: column; margin-top: 12px; }
+    .ad-infeed { padding: 10px; background: var(--summary); border: 1px dashed var(--border); text-align: center; font-size: 12px; color: var(--sub); font-weight: 700; }
+    body.hide-ads .ad-slot, body.hide-ads .ad-infeed-row { display: none !important; }
+
+    .toast { position:fixed; right:18px; bottom:18px; background:var(--card); border:1px solid var(--accent); border-radius:12px; padding:10px 14px; box-shadow:var(--shadow); font-size:13px; font-weight:700; z-index:99; }
+    .chart-fallback { padding:24px; text-align:center; color:var(--sub); font-size:13px; }
+  </style>
+</head>
+<body data-theme="light">
+  <div class="app">
+    <div class="topbar">
+      <div class="brand">
+        <div class="ghost">👻</div>
+        <div>
+          <h1>市場即時監控專業版 v7 <span class="badge" id="freshBadge">快照模式</span></h1>
+          <p id="statusTxt">全中文化・主體檢同步・跨市場投組損益・警報規則引擎</p>
+        </div>
+      </div>
+      <div class="controls">
+        <input id="searchInput" type="text" placeholder="搜尋 比特幣、以太幣、0050、2330..." />
+        <button id="fetchApiBtn" class="primary">一鍵抓公開行情</button>
+        <button id="demoBtn">載入範例快照</button>
+        <button id="exportBtn">複製體檢摘要</button>
+        <button id="toggleAdsBtn" title="切換預留廣告位顯示">廣告位：開</button>
+        <select id="themeSelect" aria-label="選擇佈景主題">
+          <option value="light" selected>☀️ 淺色・金融白金</option>
+          <option value="paper">📜 淺色・私人銀行羊皮紙</option>
+          <option value="ice">🧊 淺色・北歐冰川藍</option>
+          <option value="gold">✨ 淺色・香檳金緻</option>
+          <option value="dark">🌙 深色・深夜交易室</option>
+          <option value="obsidian">🖤 深色・黑曜金標版</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="status-strip">
+      <div class="strip-card">
+        <div class="strip-k"><span><span class="dot" id="apiDot"></span>資料新鮮度</span><span id="cacheCountdown">60秒</span></div>
+        <div class="strip-v" id="lastSyncTxt">剛剛（快照）</div>
+      </div>
+      <div class="strip-card">
+        <div class="strip-k"><span>比特幣參考報價</span><span class="badge">美元</span></div>
+        <div class="strip-v" id="stripBtc">$88,450</div>
+      </div>
+      <div class="strip-card">
+        <div class="strip-k"><span>投組預估總值</span><span class="badge" id="portPnlBadge">+0.0%</span></div>
+        <div class="strip-v" id="stripPortVal">NT$ 0</div>
+      </div>
+      <div class="strip-card">
+        <div class="strip-k"><span>市場情緒指數</span><span class="badge" id="stripFearBadge">快照參考</span></div>
+        <div class="strip-v" id="stripFear">10 / 100</div>
+      </div>
+    </div>
+
+    
+    <div class="ad-slot ad-top" id="adSlotTop" data-ad-slot="top-banner-728x90">
+      <span class="ad-tag">廣告位預留</span>
+      <span>頂部自適應橫幅（建議 728×90・不遮擋主圖表）</span>
+    </div>
+
+    <div class="tabs">
+      <div class="tab-group" id="tabsBar"></div>
+      <button id="favToggleBtn">⭐ 僅看自選 (0)</button>
+    </div>
+
+    <div class="grid">
+      <div class="panel">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+          <strong>標的清單</strong>
+          <span id="countTxt" class="sub"></span>
+        </div>
+        <div class="cards" id="cardsList"></div>
+        <div class="ad-slot ad-sidebar" id="adSlotSidebar" data-ad-slot="sidebar-rect-300x250">
+          <span class="ad-tag">廣告位預留</span>
+          <span>左側清單底部（建議 300×250・可放聯盟行銷或 AdSense）</span>
+        </div>
+
+      </div>
+
+      <div class="panel">
+        <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:10px;">
+          <div>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <span id="detailTitle" style="font-size:20px;font-weight:800;">比特幣（現貨）</span>
+              <span class="badge" id="detailUnit">單位：美元</span>
+              <button id="starBtn" style="padding:4px 9px;">☆ 加入自選</button>
+            </div>
+            <div id="detailRole" class="sub">加密市場龍頭</div>
+          </div>
+          <div style="text-align:right;">
+            <div id="detailPrice" style="font-size:24px;font-weight:800;">88,450 美元</div>
+            <div id="detailPct" class="up">+2.34%（6個月）</div>
+          </div>
+        </div>
+
+        <div class="toolbar-row">
+          <div class="seg-group" id="rangeBar"></div>
+          <div class="seg-group" id="maBar">
+            <button class="seg-btn" id="logScaleBtn">對數座標：關</button>
+          </div>
+        </div>
+
+        <div class="chart-box">
+          <div class="legend-bar" id="legendBar"></div>
+          <canvas id="priceChart" height="105"></canvas>
+          <div id="chartFallback" class="chart-fallback hidden">圖表庫載入失敗（離線或 CDN 受限），請確認網路連線後重新整理。</div>
+          <div class="chart-note">
+            <span id="chartSourceNote">口徑：範例快照／模擬均線（非即時交易所 K 線）</span>
+            <span>參考匯率：1 美元 ≈ 32.42 新台幣</span>
+          </div>
+        </div>
+        <div class="kpis" id="kpiGrid"></div>
+
+        <div class="subnav">
+          <button class="active" data-sub="v4">風險體檢總覽</button>
+          <button data-sub="portfolio">跨市場投組損益</button>
+          <button data-sub="calc">槓桿與風報比試算</button>
+          <button data-sub="alerts">警報規則與異動紀錄</button>
+        </div>
+
+        <div class="v4-wrap" id="sub-v4">
+          <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;align-items:center;">
+            <div>
+              <strong style="font-size:16px;">自動風險體檢面板（已與主清單同步）</strong>
+              <div class="sub" id="v4HeaderPrice">比特幣 $88,450（24小時 +2.34%）・資料口徑一致</div>
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button class="seg-btn active" data-v4="all">全部</button>
+              <button class="seg-btn" data-v4="api">公開行情</button>
+              <button class="seg-btn" data-v4="proxy">快取／試算</button>
+            </div>
+          </div>
+          <div class="summary-3" id="v4Summary3"></div>
+          <div class="metric-grid" id="v4Metrics"></div>
+          
+          <div class="fg-grid" id="sentimentSection">
+            <div class="alert-log" style="max-height:none;">
+              <strong id="fgTitle">CMC 加密貨幣恐懼與貪婪指數（快照）</strong>
+              <div class="fg-gauge-wrap">
+                <canvas id="fgGauge" width="240" height="130"></canvas>
+                <div class="fg-score" id="fgScoreTxt">9</div>
+                <div class="fg-label" id="fgLabelTxt">極度恐懼</div>
+              </div>
+            </div>
+            <div class="alert-log" style="max-height:none;" id="fgHistoryBox">
+              <strong>歷史數值與年度高低點</strong>
+              <div class="sub" style="margin-bottom:6px;">目前：9 / 100・極度恐懼・更新於 2026-12-23 06:08 UTC</div>
+              <div class="fg-row"><span>昨天</span><span class="pill-red">極度恐懼 - 9</span></div>
+              <div class="fg-row"><span>上週</span><span class="pill-red">極度恐懼 - 4</span></div>
+              <div class="fg-row"><span>上個月</span><span class="pill-red">極度恐懼 - 9</span></div>
+              <div class="fg-row"><span>年度高點 (Aug 27, 2026)</span><span class="pill-green">極度貪婪 - 82</span></div>
+              <div class="fg-row"><span>年度低點 (Dec 05, 2026)</span><span class="pill-red">極度恐懼 - 2</span></div>
+            </div>
+          </div>
+
+          <div class="crypto-only">
+            <div class="peak-hdr">
+              <div>
+                <strong style="font-size:15px;">牛市逃頂信號清單（指標快照／待接即時來源・30 項）</strong>
+                <div class="sub" id="peakMetaSub">指標命中率：0 / 30・平均進度：28.39%・口徑：內建快照（未開排程／未接 CoinGlass 即時 API）</div>
+              </div>
+              <div class="peak-scale">
+                <span>持有 100%</span>
+                <span class="peak-seg" style="background:#10b981;"></span>
+                <span class="peak-seg" style="background:#34d399;"></span>
+                <span class="peak-seg" style="background:#6ee7b7;"></span>
+                <span class="peak-seg" style="background:#fca5a5;"></span>
+                <span class="peak-seg" style="background:#f87171;"></span>
+                <span class="peak-seg" style="background:#ef4444;"></span>
+                <span>0% 賣出</span>
+              </div>
+            </div>
+            <div style="overflow:auto;">
+              <table>
+                <thead><tr><th>#</th><th>指標</th><th>當前值</th><th>參考值</th><th>是否命中</th><th>距離命中</th><th>完成進度</th></tr></thead>
+                <tbody id="peakSignalsBody"></tbody>
+              </table>
+            </div>
+          </div>
+          <div id="stockContextBox" class="alert-log hidden" style="max-height:none;margin-top:12px;"></div>
+
+          <div class="dual-grid crypto-only">
+            <div class="alert-log" style="max-height:none;">
+              <strong>新手白話解讀｜永續資金費率</strong><br/>
+              • 看合約市場做多或做空是否擁擠。<br/>
+              • 正值偏高（高於 +0.05%）較容易出現多殺多；轉負或偏冷較健康。<br/>
+              • 各交易所結算時間略有差異，建議搭配警報規則觀察。
+            </div>
+            <div class="alert-log" style="max-height:none;">
+              <div style="display:flex;justify-content:space-between;align-items:center;">
+                <strong>雙軸背離戰情室</strong>
+                <span class="badge">季線快照</span>
+              </div>
+              <canvas id="divChart" height="115"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <div class="v4-wrap hidden" id="sub-portfolio">
+          <strong>跨市場投組與損益追蹤（統一換算新台幣參考）</strong>
+          <div class="calc-grid">
+            <div class="field"><label>標的</label><select id="pSymbol"></select></div>
+            <div class="field"><label>持有數量</label><input id="pQty" type="number" value="0.1" step="0.01" min="0.0001" /></div>
+            <div class="field"><label>平均成本（依該標的幣別）</label><input id="pCost" type="number" value="80000" step="0.01" min="0.01" /></div>
+            <div class="field" style="display:flex;align-items:flex-end;gap:6px;">
+              <button class="primary" id="addPosBtn" style="width:100%;">新增／更新持倉</button>
+            </div>
+          </div>
+          <div class="kpis" id="portKpis"></div>
+          <div style="overflow:auto;">
+            <table>
+              <thead><tr><th>標的</th><th>數量</th><th>均價</th><th>現價</th><th>市值（新台幣）</th><th>未實現損益</th><th>曝險占比</th><th>操作</th></tr></thead>
+              <tbody id="portBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="v4-wrap hidden" id="sub-calc">
+          <strong>輕量槓桿、強平距離與風報比試算器</strong>
+          <div class="calc-grid">
+            <div class="field"><label>方向</label><select id="cSide"><option value="long">做多</option><option value="short">做空</option></select></div>
+            <div class="field"><label>本金（美元）</label><input id="cMargin" type="number" value="1000" min="10" /></div>
+            <div class="field"><label>槓桿倍數（倍）</label><input id="cLev" type="number" value="10" min="1" max="125" /></div>
+            <div class="field"><label>進場價</label><input id="cEntry" type="number" value="88450" step="0.01" /></div>
+            <div class="field"><label>停損價</label><input id="cStop" type="number" value="86500" step="0.01" /></div>
+            <div class="field"><label>目標價</label><input id="cTarget" type="number" value="93000" step="0.01" /></div>
+          </div>
+          <div class="kpis" id="calcOut"></div>
+        </div>
+
+        <div class="v4-wrap hidden" id="sub-alerts">
+          <strong>警報規則引擎與異動紀錄</strong>
+          <div class="calc-grid">
+            <div class="field"><label>規則類型</label>
+              <select id="rType">
+                <option value="pct_below">24h 漲跌幅低於 (%)</option>
+                <option value="pct_above">24h 漲跌幅高於 (%)</option>
+                <option value="funding_above">資金費率高於 (%)</option>
+              </select>
+            </div>
+            <div class="field"><label>門檻數值</label><input id="rVal" type="number" value="-5" step="0.1" /></div>
+            <div class="field" style="display:flex;align-items:flex-end;">
+              <button class="primary" id="addRuleBtn" style="width:100%;">新增警報規則</button>
+            </div>
+          </div>
+          <div id="rulesList" style="margin-top:10px;display:flex;flex-wrap:wrap;gap:6px;"></div>
+          <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;">
+            <button class="primary" id="runAuditBtn">立即評估所有規則</button>
+            <button id="exportCsvBtn">匯出紀錄 CSV</button>
+            <button id="clearLogBtn">清除紀錄</button>
+          </div>
+          <div class="alert-log" id="alertLog"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="toast hidden" id="toast"></div>
+
+  <script>
+    const STORAGE_KEY = "market_monitor_v7_pref";
+    const USD_TO_TWD = 32.42;
+
+    // === 未來擴充預留路徑（集中管理，不散落各元件） ===
+    const APP_CONFIG = {
+      FEED_URL: "./market_feed.json",      // 之後上線改雲端排程 JSON 網址，或 "/api/v1/market"
+      API_BASE_URL: "",                    // 未來接後端 API / 登入驗證 / 付費金流時填入
+      SHOW_AD_SLOTS: true,                 // 一鍵開關廣告位（正式接 AdSense 時可保留容器貼 script）
+      TIER: "free"                         // 預留會員等級："free" | "pro"
+    };
+    const adBtn = document.getElementById("toggleAdsBtn");
+    if (adBtn) {
+      adBtn.onclick = () => {
+        APP_CONFIG.SHOW_AD_SLOTS = !APP_CONFIG.SHOW_AD_SLOTS;
+        document.body.classList.toggle("hide-ads", !APP_CONFIG.SHOW_AD_SLOTS);
+        adBtn.textContent = APP_CONFIG.SHOW_AD_SLOTS ? "廣告位：開" : "廣告位：關";
+      };
+    }
+
+    const POOLS = {
+      watchlist: [
+        { symbol: "BTC-USD", en: "BTC / Bitcoin", label: "比特幣", role: "加密市場龍頭", price: 88450, pct: 2.34, cur: "美元" },
+        { symbol: "ETH-USD", en: "ETH / Ethereum", label: "以太幣", role: "智慧合約核心資產", price: 3120, pct: -1.12, cur: "美元" },
+        { symbol: "0050.TW", en: "0050.TW / Yuanta Taiwan 50", label: "元大台灣50", role: "台股市值前 50 乙太型基金", price: 214.5, pct: 0.82, cur: "新台幣" },
+        { symbol: "2330.TW", en: "2330.TW / TSMC", label: "台積電", role: "全球晶圓代工龍頭", price: 1085, pct: 1.40, cur: "新台幣" },
+        { symbol: "NVDA", en: "NVDA / NVIDIA", label: "輝達", role: "AI 運算與繪圖晶片龍頭", price: 138.2, pct: 3.15, cur: "美元" },
+        { symbol: "AAPL", en: "AAPL / Apple", label: "蘋果", role: "消費電子生態系", price: 248.6, pct: -0.45, cur: "美元" }
+      ],
+      crypto: [
+        { symbol: "BTC-USD", en: "BTC / Bitcoin", label: "比特幣", role: "加密市場龍頭", price: 88450, pct: 2.34, cur: "美元" },
+        { symbol: "ETH-USD", en: "ETH / Ethereum", label: "以太幣", role: "智慧合約核心資產", price: 3120, pct: -1.12, cur: "美元" },
+        { symbol: "SOL-USD", en: "SOL / Solana", label: "索拉納", role: "高效能公鏈", price: 186.4, pct: 4.85, cur: "美元" },
+        { symbol: "BNB-USD", en: "BNB / Build and Build", label: "幣安幣", role: "交易所生態代幣", price: 642.0, pct: 0.68, cur: "美元" }
+      ],
+      macro: [
+        { symbol: "^TNX", en: "US10Y / Treasury Yield", label: "美國10年期公債殖利率", role: "長天期利率", price: 4.38, pct: 0.90, cur: "%" },
+        { symbol: "TWD=X", en: "USD/TWD", label: "美元兌新台幣匯率", role: "匯率觀察", price: 32.42, pct: -0.18, cur: "新台幣" },
+        { symbol: "GC=F", en: "XAU / Gold Futures", label: "黃金期貨", role: "避險資產", price: 2715, pct: 0.54, cur: "美元" }
+      ],
+      indices: [
+        { symbol: "^GSPC", en: "SPX / S&P 500", label: "標普 500 指數", role: "美股大盤", price: 6012, pct: 0.62, cur: "美元" },
+        { symbol: "^TWII", en: "TAIEX / TWSE", label: "台灣加權指數", role: "台股大盤", price: 23180, pct: 0.95, cur: "新台幣" }
+      ],
+      us: [
+        { symbol: "NVDA", en: "NVDA / NVIDIA", label: "輝達", role: "AI 晶片龍頭", price: 138.2, pct: 3.15, cur: "美元" },
+        { symbol: "MSFT", en: "MSFT / Microsoft", label: "微軟", role: "雲端與 AI", price: 446.1, pct: 0.41, cur: "美元" },
+        { symbol: "AAPL", en: "AAPL / Apple", label: "蘋果", role: "消費電子生態系", price: 248.6, pct: -0.45, cur: "美元" },
+        { symbol: "META", en: "META / Meta Platforms", label: "Meta", role: "社群與 AI 廣告", price: 598.0, pct: 1.12, cur: "美元" },
+        { symbol: "GOOGL", en: "GOOGL / Alphabet", label: "Google", role: "搜尋與雲端", price: 194.5, pct: 0.58, cur: "美元" },
+        { symbol: "TSLA", en: "TSLA / Tesla", label: "特斯拉", role: "電動車與自駕", price: 412.0, pct: 2.40, cur: "美元" },
+        { symbol: "AMD", en: "AMD / Advanced Micro Devices", label: "超微", role: "CPU/GPU 運算", price: 128.4, pct: -0.82, cur: "美元" },
+        { symbol: "INTC", en: "INTC / Intel", label: "英特爾", role: "晶圓與處理器", price: 21.8, pct: -1.35, cur: "美元" }
+      ],
+      tw: [
+        { symbol: "0050.TW", en: "0050.TW / Yuanta Taiwan 50", label: "元大台灣50", role: "市值型 ETF", price: 214.5, pct: 0.82, cur: "新台幣" },
+        { symbol: "2330.TW", en: "2330.TW / TSMC", label: "台積電", role: "晶圓代工龍頭", price: 1085, pct: 1.40, cur: "新台幣" },
+        { symbol: "0056.TW", en: "0056.TW / Yuanta High Dividend", label: "元大高股息", role: "高股息 ETF", price: 38.2, pct: 0.35, cur: "新台幣" },
+        { symbol: "00878.TW", en: "00878.TW / Cathay ESG High Dividend", label: "國泰永續高股息", role: "ESG 高股息 ETF", price: 22.9, pct: 0.22, cur: "新台幣" },
+        { symbol: "00919.TW", en: "00919.TW / Yuanta TIPs ESG High Yield", label: "群益台灣精選高息", role: "精選高息 ETF", price: 24.1, pct: -0.15, cur: "新台幣" },
+        { symbol: "2412.TW", en: "2412.TW / Chunghwa Telecom", label: "中華電", role: "電信防禦股", price: 126.5, pct: 0.40, cur: "新台幣" },
+        { symbol: "2882.TW", en: "2882.TW / Cathay Financial", label: "國泰金", role: "金融壽險龍頭", price: 68.4, pct: 1.05, cur: "新台幣" }
+      ]
+    };
+    const TABS = [["watchlist","自選清單"],["crypto","加密貨幣整合"],["macro","總經商品"],["indices","全球指數"],["us","美股科技"],["tw","台股焦點"]];
+    const RANGES = [["1D","日線"],["5D","5日"],["1M","1月"],["6M","6月"],["1Y","1年"],["5Y","5年"]];
+    const MA_LIST = [20, 50, 100, 200];
+    const MA_COLORS = { 20: "#2563eb", 50: "#7c3aed", 100: "#0d9488", 200: "#d97706" };
+
+    const pref = (() => { try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}"); } catch (_) { return {}; } })();
+    const state = {
+      tab: pref.tab || "watchlist", range: pref.range || "6M", mas: new Set(pref.mas || [20, 50, 100]),
+      showPriceLine: pref.showPriceLine !== false, logScale: !!pref.logScale, theme: (() => { try { return localStorage.getItem("market_monitor_theme") || pref.theme || (pref.dark ? "dark" : "light"); } catch (_) { return pref.theme || "light"; } })(),
+      favOnly: false, favs: new Set(Array.isArray(pref.favs) ? pref.favs : ["BTC-USD", "0050.TW", "2330.TW"]),
+      portfolio: Array.isArray(pref.portfolio) ? pref.portfolio : [
+        { symbol: "BTC-USD", qty: 0.15, cost: 80000 },
+        { symbol: "0050.TW", qty: 200, cost: 198 },
+        { symbol: "NVDA", qty: 10, cost: 125 }
+      ],
+      rules: Array.isArray(pref.rules) ? pref.rules : [
+        { id: 1, type: "pct_below", val: -5 },
+        { id: 2, type: "pct_above", val: 8 },
+        { id: 3, type: "funding_above", val: 0.05 }
+      ],
+      logs: Array.isArray(pref.logs) ? pref.logs : ["[啟動] 已載入 v7 防呆修正版（投組損益＋警報規則引擎）"],
+      selected: POOLS.watchlist[0], v4Filter: "all", subTab: "v4", countdown: 60, chart: null, divChart: null, funding: 0.01
+    };
+
+    function safeRun(label, fn) {
+      try { fn(); } catch (err) { console.error(`[${label}]`, err); }
+    }
+    function savePref() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          tab: state.tab, range: state.range, mas: [...state.mas], showPriceLine: state.showPriceLine,
+          logScale: state.logScale, theme: state.theme, favs: [...state.favs],
+          portfolio: state.portfolio, rules: state.rules, logs: state.logs.slice(0, 50)
+        }));
+      } catch (_) {}
+    }
+    function showToast(msg) {
+      const t = document.getElementById("toast"); if (!t) return;
+      t.textContent = msg; t.classList.remove("hidden");
+      clearTimeout(showToast._timer); showToast._timer = setTimeout(() => t.classList.add("hidden"), 2200);
+    }
+    function allItems() { const m = new Map(); Object.values(POOLS).flat().forEach(x => m.set(x.symbol, x)); return [...m.values()]; }
+    function toTwd(price, cur) { return cur === "美元" ? price * USD_TO_TWD : cur === "新台幣" ? price : 0; }
+    function genSeries(base, len = 90) {
+      let cur = base * 0.88; const arr = [];
+      for (let i = 0; i < len; i++) { cur = Math.max(0.01, cur * (1 + Math.sin(i * 0.16) * 0.012 + Math.cos(i * 0.43) * 0.008)); arr.push(Number(cur.toFixed(4))); }
+      arr[arr.length - 1] = base; return arr;
+    }
+    function calcMA(arr, win) { return arr.map((_, i) => { const s = arr.slice(Math.max(0, i - win + 1), i + 1); return s.reduce((a, b) => a + b, 0) / s.length; }); }
+
+    function renderTabs() {
+      const bar = document.getElementById("tabsBar"); if (!bar) return; bar.innerHTML = "";
+      TABS.forEach(([id, label]) => {
+        const b = document.createElement("button"); b.className = "tab" + (state.tab === id && !state.favOnly ? " active" : "");
+        b.textContent = label; b.onclick = () => { state.tab = id; state.favOnly = false; savePref(); renderTabs(); renderCards(); }; bar.appendChild(b);
+      });
+      const fb = document.getElementById("favToggleBtn"); if (fb) { fb.className = state.favOnly ? "tab active" : ""; fb.textContent = `⭐ 僅看自選 (${state.favs.size})`; }
+    }
+    function renderCards() {
+      const q = (document.getElementById("searchInput")?.value || "").trim().toLowerCase();
+      let items = state.favOnly ? allItems().filter(x => state.favs.has(x.symbol)) : (POOLS[state.tab] || []);
+      if (q) items = items.filter(x => x.symbol.toLowerCase().includes(q) || x.label.toLowerCase().includes(q));
+      const cnt = document.getElementById("countTxt"); if (cnt) cnt.textContent = `${items.length} 檔`;
+      const wrap = document.getElementById("cardsList"); if (!wrap) return; wrap.innerHTML = "";
+      items.forEach(it => {
+        const card = document.createElement("div"); card.className = "card" + (state.selected.symbol === it.symbol ? " active" : "");
+        card.innerHTML = `<div><div class="sym">${state.favs.has(it.symbol) ? "⭐ " : ""}${it.en || it.symbol}</div><div class="sym-en">${it.label}</div><div class="sub">${it.role}・${it.cur}</div></div>
+          <div><div class="price">${it.price.toLocaleString()}</div><div class="${it.pct >= 0 ? "up" : "down"}" style="text-align:right;">${it.pct >= 0 ? "+" : ""}${it.pct}%</div></div>`;
+        card.onclick = () => { state.selected = it; renderCards(); renderChart(); renderV4(); syncCalcWithSelected(); applyMarketContextVisibility(); };
+        wrap.appendChild(card);
+      });
+    }
+    function renderToolbar() {
+      const rb = document.getElementById("rangeBar");
+      if (rb) {
+        rb.innerHTML = `<span class="seg-label">週期</span>`;
+        RANGES.forEach(([code, zh]) => {
+          const b = document.createElement("button"); b.className = "seg-btn" + (state.range === code ? " active" : "");
+          b.textContent = zh; b.onclick = () => { state.range = code; savePref(); renderToolbar(); renderChart(); }; rb.appendChild(b);
+        });
+      }
+      const mb = document.getElementById("maBar");
+      const lb = document.getElementById("logScaleBtn");
+      if (mb && lb) {
+        [...mb.querySelectorAll("[data-ma]")].forEach(e => e.remove());
+        const lbl = document.createElement("span"); lbl.dataset.ma = "lbl"; lbl.className = "seg-label"; lbl.textContent = "均線"; mb.prepend(lbl);
+        MA_LIST.slice().reverse().forEach(win => {
+          const b = document.createElement("button"); b.dataset.ma = win; b.className = "seg-btn ma-btn" + (state.mas.has(win) ? " active" : "");
+          b.textContent = `${win}日均線`; b.onclick = () => { if (state.mas.has(win)) state.mas.delete(win); else state.mas.add(win); savePref(); renderToolbar(); renderChart(); };
+          mb.insertBefore(b, lb);
+        });
+        lb.className = "seg-btn" + (state.logScale ? " active" : ""); lb.textContent = `對數座標：${state.logScale ? "開" : "關"}`;
+      }
+    }
+    function renderLegend(priceColor) {
+      const bar = document.getElementById("legendBar"); if (!bar) return; bar.innerHTML = "";
+      const pChip = document.createElement("span"); pChip.className = "legend-chip" + (state.showPriceLine ? "" : " off");
+      pChip.innerHTML = `<span class="swatch" style="background:${priceColor}"></span>${state.selected.label}（${state.selected.cur}）`;
+      pChip.onclick = () => { state.showPriceLine = !state.showPriceLine; savePref(); renderChart(); }; bar.appendChild(pChip);
+      MA_LIST.forEach(w => {
+        const chip = document.createElement("span"); chip.className = "legend-chip" + (state.mas.has(w) ? "" : " off");
+        chip.innerHTML = `<span class="swatch dash" style="color:${MA_COLORS[w]}"></span>${w}日均線`;
+        chip.onclick = () => { if (state.mas.has(w)) state.mas.delete(w); else state.mas.add(w); savePref(); renderToolbar(); renderChart(); };
+        bar.appendChild(chip);
+      });
+    }
+    function renderChart() {
+      const it = state.selected; const rangeMap = { "1D":"日線","5D":"5日","1M":"1月","6M":"6月","1Y":"1年","5Y":"5年" };
+      document.getElementById("detailTitle").innerHTML = `${it.en || it.symbol} <span class="detail-en">${it.label}・現貨</span>`;
+      document.getElementById("detailUnit").textContent = `單位：${it.cur}`;
+      document.getElementById("detailRole").textContent = it.role;
+      document.getElementById("detailPrice").textContent = `${it.price.toLocaleString()} ${it.cur}`;
+      const pEl = document.getElementById("detailPct"); pEl.className = it.pct >= 0 ? "up" : "down"; pEl.textContent = `${it.pct >= 0 ? "+" : ""}${it.pct}%（${rangeMap[state.range]}）`;
+      document.getElementById("starBtn").textContent = state.favs.has(it.symbol) ? "★ 已在自選" : "☆ 加入自選";
+      const prices = genSeries(it.price, 90); const labels = prices.map((_, i) => `前${90 - i}期`); const priceColor = it.pct >= 0 ? "#059669" : "#e11d48";
+      renderLegend(priceColor);
+      const fb = document.getElementById("chartFallback");
+      const cv = document.getElementById("priceChart");
+      if (typeof Chart === "undefined") {
+        if (fb) fb.classList.remove("hidden");
+        if (cv) cv.classList.add("hidden");
+      } else {
+        if (fb) fb.classList.add("hidden");
+        if (cv) cv.classList.remove("hidden");
+        const datasets = [];
+        if (state.showPriceLine) datasets.push({ label: `${it.label}（${it.cur}）`, data: prices, borderColor: priceColor, borderWidth: 2.2, pointRadius: 0, tension: 0.15 });
+        MA_LIST.forEach(w => { if (state.mas.has(w)) datasets.push({ label: `${w}日均線`, data: calcMA(prices, w), borderColor: MA_COLORS[w], borderWidth: 1.5, pointRadius: 0, borderDash: [5,4], tension: 0.15 }); });
+        if (state.chart) state.chart.destroy();
+        state.chart = new Chart(cv, {
+          type: "line", data: { labels, datasets },
+          options: { responsive: true, interaction: { mode: "index", intersect: false }, plugins: { legend: { display: false } }, scales: { y: { type: state.logScale ? "logarithmic" : "linear" } } }
+        });
+      }
+      const rawHi = Math.max(...prices), rawLo = Math.min(...prices), ma20 = calcMA(prices, 20).at(-1);
+      const fmtVal = v => it.cur === "美元" && v >= 1000 ? v.toLocaleString(undefined, { maximumFractionDigits: 0 }) : v.toLocaleString(undefined, { maximumFractionDigits: 2 });
+      const hi = fmtVal(rawHi), lo = fmtVal(rawLo);
+      document.getElementById("kpiGrid").innerHTML = `
+        <div class="kpi"><div class="k">區間最高（${it.cur}）</div><div class="v">${hi.toLocaleString()}</div></div>
+        <div class="kpi"><div class="k">區間最低（${it.cur}）</div><div class="v">${lo.toLocaleString()}</div></div>
+        <div class="kpi"><div class="k">20日均線狀態</div><div class="v">${it.price >= ma20 ? "站上支撐 ✅" : "回測觀察 ⚠️"}</div></div>
+        <div class="kpi"><div class="k">資料口徑</div><div class="v" id="kpiProvenance">快照／模擬（含模擬均線）</div></div>`;
+    }
+
+    function getMarketCategory(it) {
+      if (!it) return "crypto";
+      const sym = (it.symbol || "").toUpperCase();
+      if (sym.includes("-USD") || ["BTC","ETH","SOL","BNB"].some(k => sym.startsWith(k))) return "crypto";
+      if (sym.endsWith(".TW")) return "tw";
+      if (sym.startsWith("^") && (sym === "^GSPC" || sym === "^TWII")) return "index";
+      if (sym.startsWith("^") || sym.includes("=X") || sym.includes("=F")) return "macro";
+      return "us";
+    }
+
+    function renderV4() {
+      const it = state.selected || POOLS.crypto[0];
+      const cat = getMarketCategory(it);
+      const btc = POOLS.crypto[0];
+      document.getElementById("stripBtc").textContent = `$${Number(btc.price).toLocaleString()}`;
+      const v4Hdr = document.getElementById("v4HeaderPrice");
+      const sum3 = document.getElementById("v4Summary3");
+      const wrap = document.getElementById("v4Metrics");
+      if (!wrap || !sum3) return;
+
+      let cards = [];
+      if (cat === "crypto") {
+        if (v4Hdr) v4Hdr.textContent = `加密貨幣體檢｜目前檢視：${it.en || it.symbol} ${it.price.toLocaleString()} ${it.cur}（${it.pct >= 0 ? "+" : ""}${it.pct}%）`;
+        sum3.innerHTML = `
+          <div class="sum-card"><strong>1. 價格與資金水位</strong><br/>比特幣 $${Number(btc.price).toLocaleString()}，穩定幣總市值約 2,804 億美元，恐懼貪婪指數 9 / 100。</div>
+          <div class="sum-card"><strong>2. 槓桿與籌碼溫度</strong><br/>永續資金費率 +${state.funding.toFixed(3)}%（中性）；大戶背離僅作快取參考。</div>
+          <div class="sum-card"><strong>3. 今日體檢結論</strong><br/>已與主清單同步；留意 ${it.label}（${it.pct >= 0 ? "+" : ""}${it.pct}%）是否觸及警報規則。</div>`;
+        cards = [
+          { kind: "proxy", tag: "快取代理", title: "大戶持倉背離", sub: "非鏈上實戶快取", val: "+5.96%", hit: false },
+          { kind: "api", tag: "公開行情", title: `${it.label} 參考報價`, sub: "與主清單同步", val: `$${Number(it.price).toLocaleString()}`, hit: state.rules.some(r => (r.type==="pct_below" && it.pct<=r.val) || (r.type==="pct_above" && it.pct>=r.val)) },
+          { kind: "api", tag: "公開行情", title: "穩定幣總市值", sub: "美元計價快照", val: "2,804 億美元", hit: false },
+          { kind: "api", tag: "公開行情", title: "永續資金費率", sub: "合約多空擁擠度", val: `+${state.funding.toFixed(3)}%`, hit: state.rules.some(r => r.type==="funding_above" && state.funding>=r.val) },
+          { kind: "api", tag: "公開行情", title: "市場情緒指數", sub: "CMC 恐懼與貪婪", val: "9 / 100", hit: false },
+          { kind: "proxy", tag: "規則試算", title: "歷史分位參考配置", sub: "本機風險預算", val: "60% ~ 80%", hit: false }
+        ];
+      } else if (cat === "us") {
+        if (v4Hdr) v4Hdr.textContent = `美股風險體檢｜目前檢視：${it.en || it.symbol} ${it.price.toLocaleString()} 美元（${it.pct >= 0 ? "+" : ""}${it.pct}%）`;
+        sum3.innerHTML = `
+          <div class="sum-card"><strong>1. 美股價格定位</strong><br/>${it.en} 現價 $${it.price.toLocaleString()}，24h 變動 ${it.pct >= 0 ? "+" : ""}${it.pct}%。</div>
+          <div class="sum-card"><strong>2. 情緒與波動脈絡</strong><br/>加密貨幣的逃頂清單與資金費率已自動隱藏，避免跨市場誤判。</div>
+          <div class="sum-card"><strong>3. 觀察重點</strong><br/>建議搭配雲端排程接取 CNN 恐懼貪婪 / VIX 與 20/50/200 日均線乖離。</div>`;
+        cards = [
+          { kind: "api", tag: "主清單同步", title: `${it.symbol} 參考價`, sub: "美元計價", val: `$${it.price.toLocaleString()}`, hit: false },
+          { kind: "proxy", tag: "預留來源", title: "美股情緒 / VIX", sub: "待接後端排程", val: "預留路徑", hit: false },
+          { kind: "proxy", tag: "規則試算", title: "均線位階觀察", sub: "依圖表週期", val: it.pct >= 0 ? "偏多震盪" : "回測整理", hit: false }
+        ];
+      } else if (cat === "tw") {
+        if (v4Hdr) v4Hdr.textContent = `台股風險體檢｜目前檢視：${it.en || it.symbol} NT$${it.price.toLocaleString()}（${it.pct >= 0 ? "+" : ""}${it.pct}%）`;
+        sum3.innerHTML = `
+          <div class="sum-card"><strong>1. 台股價格定位</strong><br/>${it.en} 現價 NT$${it.price.toLocaleString()}，變動 ${it.pct >= 0 ? "+" : ""}${it.pct}%。</div>
+          <div class="sum-card"><strong>2. 市場區隔</strong><br/>已自動隱藏加密貨幣專用指標，僅保留適用於台股與 ETF 的脈絡欄位。</div>
+          <div class="sum-card"><strong>3. 觀察重點</strong><br/>可透過排程串接證交所 / 投信資料（折溢價、殖利率與外資動向）。</div>`;
+        cards = [
+          { kind: "api", tag: "主清單同步", title: `${it.symbol} 參考價`, sub: "新台幣計價", val: `NT$${it.price.toLocaleString()}`, hit: false },
+          { kind: "proxy", tag: "預留來源", title: "ETF 折溢價 / 法人", sub: "待接後端排程", val: "預留路徑", hit: false },
+          { kind: "proxy", tag: "規則試算", title: "台幣匯率影響", sub: "參考 1 USD ≈ " + USD_TO_TWD, val: `${USD_TO_TWD}`, hit: false }
+        ];
+      } else {
+        if (v4Hdr) v4Hdr.textContent = `${cat === "index" ? "全球指數" : "總經商品"}體檢｜目前檢視：${it.en || it.symbol}（${it.pct >= 0 ? "+" : ""}${it.pct}%）`;
+        sum3.innerHTML = `
+          <div class="sum-card"><strong>1. 資產定位</strong><br/>${it.label}（${it.symbol}），目前參考數值 ${it.price.toLocaleString()} ${it.cur}。</div>
+          <div class="sum-card"><strong>2. 跨市場連動</strong><br/>已自動隱藏單一幣種資金費率與牛市逃頂清單。</div>
+          <div class="sum-card"><strong>3. 建議配置</strong><br/>作為大盤風險溫度計，搭配美股／台股與加密貨幣部位控管。</div>`;
+        cards = [
+          { kind: "api", tag: "主清單同步", title: `${it.symbol} 參考值`, sub: it.cur, val: `${it.price.toLocaleString()}`, hit: false },
+          { kind: "proxy", tag: "預留來源", title: "跨市場相關性", sub: "待接後端排程", val: "預留路徑", hit: false }
+        ];
+      }
+
+      wrap.innerHTML = "";
+      cards.filter(m => state.v4Filter === "all" || m.kind === state.v4Filter).forEach(m => {
+        const d = document.createElement("div"); d.className = "m-card" + (m.hit ? " alert" : (m.title === "永續資金費率" ? " highlight" : ""));
+        d.innerHTML = `<div style="display:flex;justify-content:space-between;font-size:12px;"><strong>${m.title}</strong><span class="badge">${m.hit ? "觸發警報" : m.tag}</span></div><div class="sub">${m.sub}</div><div class="m-val">${m.val}</div>`;
+        wrap.appendChild(d);
+      });
+    }
+
+    function renderPortfolio() {
+      const map = new Map(allItems().map(x => [x.symbol, x]));
+      const sel = document.getElementById("pSymbol");
+      if (sel && !sel.options.length) allItems().forEach(x => { const o = document.createElement("option"); o.value = x.symbol; o.textContent = `${x.label}（${x.cur}）`; sel.appendChild(o); });
+      let totalVal = 0, totalCost = 0;
+      const rows = state.portfolio.map(pos => {
+        const item = map.get(pos.symbol) || POOLS.watchlist[0];
+        const valTwd = toTwd(pos.qty * item.price, item.cur);
+        const costTwd = toTwd(pos.qty * pos.cost, item.cur);
+        const pnlTwd = valTwd - costTwd;
+        totalVal += valTwd; totalCost += costTwd;
+        return { pos, item, valTwd, pnlTwd, pnlPct: costTwd > 0 ? (pnlTwd / costTwd) * 100 : 0 };
+      });
+      const totalPnl = totalVal - totalCost, totalPct = totalCost > 0 ? (totalPnl / totalCost) * 100 : 0;
+      document.getElementById("stripPortVal").textContent = `NT$ ${Math.round(totalVal).toLocaleString()}`;
+      const pb = document.getElementById("portPnlBadge"); pb.textContent = `${totalPct >= 0 ? "+" : ""}${totalPct.toFixed(1)}%`; pb.style.color = totalPct >= 0 ? "var(--green)" : "var(--red)";
+      document.getElementById("portKpis").innerHTML = `
+        <div class="kpi"><div class="k">總市值（新台幣）</div><div class="v">NT$ ${Math.round(totalVal).toLocaleString()}</div></div>
+        <div class="kpi"><div class="k">總成本（新台幣）</div><div class="v">NT$ ${Math.round(totalCost).toLocaleString()}</div></div>
+        <div class="kpi"><div class="k">未實現損益</div><div class="v" style="color:${totalPnl>=0?"var(--green)":"var(--red)"}">${totalPnl>=0?"+":""}NT$ ${Math.round(totalPnl).toLocaleString()}</div></div>
+        <div class="kpi"><div class="k">報酬率</div><div class="v">${totalPct>=0?"+":""}${totalPct.toFixed(2)}%</div></div>`;
+      document.getElementById("portBody").innerHTML = rows.map(r => {
+        const w = totalVal > 0 ? (r.valTwd / totalVal) * 100 : 0;
+        return `<tr>
+          <td><strong>${r.item.label}</strong><div class="sub">${r.item.cur}</div></td>
+          <td>${r.pos.qty}</td><td>${r.pos.cost.toLocaleString()}</td><td>${r.item.price.toLocaleString()}</td>
+          <td>NT$ ${Math.round(r.valTwd).toLocaleString()}</td>
+          <td class="${r.pnlTwd>=0?"up":"down"}">${r.pnlTwd>=0?"+":""}NT$ ${Math.round(r.pnlTwd).toLocaleString()} (${r.pnlPct>=0?"+":""}${r.pnlPct.toFixed(1)}%)</td>
+          <td>${w.toFixed(1)}%<div class="bar-track"><div class="bar-fill" style="width:${Math.min(100,w)}%"></div></div></td>
+          <td><button onclick="removePos('${r.pos.symbol}')">刪除</button></td></tr>`;
+      }).join("");
+    }
+    window.removePos = sym => { state.portfolio = state.portfolio.filter(p => p.symbol !== sym); savePref(); renderPortfolio(); };
+
+    function renderRules() {
+      const labels = { pct_below: "24h 跌幅 ≤", pct_above: "24h 漲幅 ≥", funding_above: "資金費率 ≥" };
+      document.getElementById("rulesList").innerHTML = state.rules.map(r =>
+        `<span class="legend-chip">${labels[r.type]} ${r.val}% <button style="padding:1px 6px;margin-left:4px;" onclick="delRule(${r.id})">×</button></span>`
+      ).join("");
+    }
+    window.delRule = id => { state.rules = state.rules.filter(r => r.id !== id); savePref(); renderRules(); renderV4(); };
+    function runRules(record = true) {
+      const hits = [];
+      allItems().forEach(it => {
+        state.rules.forEach(r => {
+          if (r.type === "pct_below" && it.pct <= r.val) hits.push(`${it.label} 跌幅 ${it.pct}% ≤ ${r.val}%`);
+          if (r.type === "pct_above" && it.pct >= r.val) hits.push(`${it.label} 漲幅 ${it.pct}% ≥ ${r.val}%`);
+          if (r.type === "funding_above" && it.symbol === "BTC-USD" && state.funding >= r.val) hits.push(`資金費率 ${state.funding}% ≥ ${r.val}%`);
+        });
+      });
+      const now = new Date().toLocaleTimeString("zh-TW", { hour12: false });
+      const msg = hits.length ? `[${now} ⚠️ 觸發] ${hits.join("；")}` : `[${now} ✅ 正常] 所有警報規則皆未觸發`;
+      if (record) { state.logs.unshift(msg); savePref(); renderLogs(); showToast(msg); }
+      renderV4();
+    }
+    function renderLogs() { document.getElementById("alertLog").innerHTML = state.logs.map(l => `<div>${l}</div>`).join(""); }
+
+    function renderDivChart() {
+      if (typeof Chart === "undefined") return;
+      if (state.divChart) state.divChart.destroy();
+      state.divChart = new Chart(document.getElementById("divChart"), {
+        type: "line",
+        data: { labels: ["第1季","第2季","第3季","第4季"], datasets: [
+          { label: "比特幣價格（美元）", data: [42000,56000,49000,61000], borderColor: "#0f172a", yAxisID: "y" },
+          { label: "大戶持倉代理（百萬）", data: [2.4,2.7,2.85,2.94], borderColor: "#2563eb", yAxisID: "y1" }
+        ]},
+        options: { responsive: true, scales: { y: { position: "right" }, y1: { position: "left", grid: { drawOnChartArea: false } } } }
+      });
+    }
+    function syncCalcWithSelected() {
+      const p = state.selected.price || 88450;
+      document.getElementById("cEntry").value = p; document.getElementById("cStop").value = (p*0.97).toFixed(2); document.getElementById("cTarget").value = (p*1.06).toFixed(2);
+      const side = document.getElementById("cSide").value, margin = Math.max(1, Number(document.getElementById("cMargin").value)||1000), lev = Math.max(1, Number(document.getElementById("cLev").value)||1);
+      const entry = Math.max(0.01, Number(document.getElementById("cEntry").value)||1), stop = Math.max(0.01, Number(document.getElementById("cStop").value)||entry*0.97), target = Math.max(0.01, Number(document.getElementById("cTarget").value)||entry*1.05);
+      const notional = margin * lev, liq = side==="long" ? entry*(1-0.9/lev) : entry*(1+0.9/lev);
+      const risk = Math.max(0.01, Math.abs(entry-stop)/entry*notional), reward = Math.abs(target-entry)/entry*notional;
+      document.getElementById("calcOut").innerHTML = `<div class="kpi"><div class="k">名目倉位</div><div class="v">$${notional.toLocaleString()}</div></div><div class="kpi"><div class="k">預估強平參考</div><div class="v">${liq.toFixed(2)}</div></div><div class="kpi"><div class="k">風險／獲利</div><div class="v">-$${risk.toFixed(0)} / +$${reward.toFixed(0)}</div></div><div class="kpi"><div class="k">風報比</div><div class="v">${(reward/risk).toFixed(2)} 倍</div></div>`;
+    }
+
+    async function fetchPublicApis() {
+      try {
+        const res = await fetch("https://api.coingecko.com/api/v3/simple/price?ids=bitcoin,ethereum&vs_currencies=usd&include_24hr_change=true");
+        if (!res.ok) throw new Error("rate");
+        const j = await res.json();
+        if (j.bitcoin?.usd) {
+          [POOLS.watchlist[0], POOLS.crypto[0]].forEach(x => { x.price = j.bitcoin.usd; if (typeof j.bitcoin.usd_24h_change === "number") x.pct = Number(j.bitcoin.usd_24h_change.toFixed(2)); });
+          if (j.ethereum?.usd) [POOLS.watchlist[1], POOLS.crypto[1]].forEach(x => { x.price = j.ethereum.usd; if (typeof j.ethereum.usd_24h_change === "number") x.pct = Number(j.ethereum.usd_24h_change.toFixed(2)); });
+          document.getElementById("freshBadge").textContent = "公開行情"; document.getElementById("apiDot").className = "dot";
+          document.getElementById("lastSyncTxt").textContent = new Date().toLocaleTimeString("zh-TW", { hour12: false });
+          document.getElementById("chartSourceNote").textContent = "口徑：公開行情同步（現貨）／模擬均線（非交易所 K 線）"; const kp = document.getElementById("kpiProvenance"); if (kp) kp.textContent = "公開行情＋模擬均線";
+          state.countdown = 60; renderCards(); renderChart(); renderV4(); renderPortfolio(); runRules(true);
+        }
+      } catch (_) {
+        document.getElementById("freshBadge").textContent = "快照備援"; document.getElementById("apiDot").className = "dot warn";
+        showToast("行情受限，已保留快照備援");
+      }
+    }
+
+    function applyTheme(t) {
+      const valid = ["light","paper","ice","gold","dark","obsidian"];
+      state.theme = valid.includes(t) ? t : "light";
+      document.body.dataset.theme = state.theme;
+      document.body.classList.toggle("dark", state.theme === "dark" || state.theme === "obsidian");
+      const sel = document.getElementById("themeSelect");
+      if (sel) sel.value = state.theme;
+      try { localStorage.setItem("market_monitor_theme", state.theme); } catch (_) {}
+    }
+    const themeSel = document.getElementById("themeSelect");
+    if (themeSel) themeSel.onchange = e => { applyTheme(e.target.value); savePref(); showToast(`已切換至 ${themeSel.selectedOptions[0].textContent}`); };
+    document.getElementById("logScaleBtn").onclick = () => { state.logScale = !state.logScale; savePref(); renderToolbar(); renderChart(); };
+    document.getElementById("starBtn").onclick = () => { const s = state.selected.symbol; if (state.favs.has(s)) state.favs.delete(s); else state.favs.add(s); savePref(); renderTabs(); renderCards(); renderChart(); };
+    document.getElementById("favToggleBtn").onclick = () => { state.favOnly = !state.favOnly; renderTabs(); renderCards(); };
+    document.getElementById("fetchApiBtn").onclick = fetchPublicApis;
+    document.getElementById("demoBtn").onclick = () => { renderCards(); renderChart(); renderV4(); renderPortfolio(); showToast("已載入範例快照"); };
+    document.getElementById("exportBtn").onclick = async () => { try { await navigator.clipboard.writeText(`【體檢摘要】${state.selected.label} ${state.selected.price} ${state.selected.cur}｜投組：${document.getElementById("stripPortVal").textContent}`); showToast("已複製摘要"); } catch (_) {} };
+    document.getElementById("searchInput").oninput = renderCards;
+    document.querySelectorAll("[data-v4]").forEach(b => b.onclick = () => { document.querySelectorAll("[data-v4]").forEach(x=>x.classList.remove("active")); b.classList.add("active"); state.v4Filter = b.dataset.v4; renderV4(); });
+    document.querySelectorAll("[data-sub]").forEach(b => b.onclick = () => { document.querySelectorAll("[data-sub]").forEach(x=>x.classList.remove("active")); b.classList.add("active"); state.subTab = b.dataset.sub; ["v4","portfolio","calc","alerts"].forEach(k=>document.getElementById("sub-"+k).classList.toggle("hidden", k!==state.subTab)); });
+    document.getElementById("addPosBtn").onclick = () => {
+      const symbol = document.getElementById("pSymbol").value, qty = Number(document.getElementById("pQty").value), cost = Number(document.getElementById("pCost").value);
+      if (!(qty > 0 && cost > 0)) return;
+      const idx = state.portfolio.findIndex(p => p.symbol === symbol);
+      if (idx >= 0) state.portfolio[idx] = { symbol, qty, cost }; else state.portfolio.push({ symbol, qty, cost });
+      savePref(); renderPortfolio(); showToast("已更新投組持倉");
+    };
+    ["cSide","cMargin","cLev","cEntry","cStop","cTarget"].forEach(id => document.getElementById(id).oninput = syncCalcWithSelected);
+    document.getElementById("addRuleBtn").onclick = () => { state.rules.push({ id: Date.now(), type: document.getElementById("rType").value, val: Number(document.getElementById("rVal").value) }); savePref(); renderRules(); renderV4(); };
+    document.getElementById("runAuditBtn").onclick = () => runRules(true);
+    document.getElementById("exportCsvBtn").onclick = () => {
+      const csv = "\uFEFF紀錄\n" + state.logs.map(l => `"${l.replace(/"/g,'""')}"`).join("\n");
+      const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8;" })); a.download = "alerts_log.csv"; a.click();
+    };
+    document.getElementById("clearLogBtn").onclick = () => { state.logs = []; savePref(); renderLogs(); };
+
+    applyTheme(state.theme);
+    setInterval(() => { state.countdown = state.countdown <= 1 ? 60 : state.countdown - 1; document.getElementById("cacheCountdown").textContent = `${state.countdown}秒`; }, 1000);
+
+    safeRun("renderTabs", renderTabs);
+    safeRun("renderToolbar", renderToolbar);
+    safeRun("renderCards", renderCards);
+    safeRun("renderChart", renderChart);
+    safeRun("renderV4", renderV4);
+    safeRun("renderPortfolio", renderPortfolio);
+    safeRun("renderRules", renderRules);
+    safeRun("renderDivChart", renderDivChart);
+    safeRun("syncCalcWithSelected", syncCalcWithSelected);
+
+    const PEAK_SIGNALS = [
+      [1,"AHR999 囤幣指標","0.18",">= 4","✕","3.82",4.5],
+      [2,"PI 週期指標","47983.53",">= 142991","✕","95007.47",33.56],
+      [3,"普爾倍數","0.62",">= 2.2","✕","1.58",28.19],
+      [4,"彩虹圖","1",">= 5","✕","4",20],
+      [5,"ETF 連續淨流出天數","2",">= 10","✕","8",20],
+      [6,"ETF 佔 BTC 比例","14.86%","<= 3.5%","✕","11.36%",23.56],
+      [7,"2年 MA 乘數","47983.53",">= 435126","✕","387142.47",11.03],
+      [8,"比特幣-MVRV Z分數","-0.16",">= 5","✕","5.16",-3.2],
+      [9,"泡沫指數","-14.6",">= 80","✕","94.6",-18.25],
+      [10,"USDT 活期理財","3.89%",">= 29%","✕","25.11%",13.42],
+      [11,"RSI - 22天","37.461",">= 80","✕","42.539",46.83],
+      [12,"山寨幣季節指數","40.00",">= 75","✕","35.00",53.34],
+      [13,"比特幣市值佔比","55.02%",">= 65%","✕","9.98%",84.65],
+      [14,"長期持有者持有比特幣數量","14.42M","<= 13.5M","✕","0.92M",93.62],
+      [15,"短期持有者持有比特幣佔比","28.38%",">= 30%","✕","1.62%",94.6],
+      [16,"比特幣儲備風險","0.0008",">= 0.005","✕","0.0042",16],
+      [17,"比特幣未實現淨盈虧 (NUPL)","-3.71%",">= 70%","✕","73.71%",-5.3],
+      [18,"比特幣 RHODL 比值","1012",">= 10000","✕","8988",10.12],
+      [19,"比特幣宏觀震盪指標 (BMO)","-0.56",">= 1.4","✕","1.96",-40],
+      [20,"MVRV 已實現市值比率","0.97",">= 3","✕","2.03",32.34],
+      [21,"比特幣 4年平均線","0.72",">= 3.5","✕","2.78",20.58],
+      [22,"CBBI 指數","19",">= 90","✕","71",21.12],
+      [23,"比特幣梅耶倍數","0.71",">= 2.2","✕","1.49",32.28],
+      [24,"AHR999x 逃頂指標","16.82","<= 0.45","✕","16.37",2.68],
+      [25,"微策略成本","75340",">= 155655","✕","80315",48.41],
+      [26,"BTI 指數","6.14",">= 7","✕","0.86",87.72],
+      [27,"3個月年化比例","9.95%",">= 30%","✕","20.05%",33.17],
+      [28,"終端價格預測","47079.6","187702","✕","140622.4",25.09],
+      [29,"比特幣黃金比例乘數","47079.6","135522","✕","88442.4",34.74],
+      [30,"Sminston_With 預測","47079.6","175k-230k","✕","127920.4",26.91]
+    ];
+    function renderPeakSignals() {
+      const tb = document.getElementById("peakSignalsBody");
+      if (!tb) return;
+      tb.innerHTML = PEAK_SIGNALS.map((r, idx) => {
+        const pct = Math.max(0, Math.min(100, r[6]));
+        return `<tr>
+          <td>${r[0]}</td><td><strong>${r[1]}</strong></td><td>${r[2]}</td><td>${r[3]}</td>
+          <td style="color:var(--red);font-weight:800;">${r[4]}</td><td>${r[5]}</td>
+          <td><div class="peak-bar-wrap"><div class="peak-bar-track"><div class="peak-bar-fill" style="width:${pct}%"></div></div><span>${r[6]}%</span></div></td>
+        </tr>` + ((idx === 9 || idx === 19) ? `<tr class="ad-infeed-row"><td colspan="7" class="ad-infeed"><span class="ad-tag">廣告位預留</span> 表格原生廣告插槽（In-Feed・每 10 列插入一格）</td></tr>` : "");
+      }).join("");
+    }
+    function renderFearGauge(score = 9) {
+      const cv = document.getElementById("fgGauge");
+      if (!cv || !cv.getContext) return;
+      const ctx = cv.getContext("2d");
+      ctx.clearRect(0, 0, cv.width, cv.height);
+      const cx = cv.width / 2, cy = 105, r = 72;
+      const segs = [
+        ["#ef4444", Math.PI, Math.PI * 1.2],
+        ["#f97316", Math.PI * 1.2, Math.PI * 1.4],
+        ["#eab308", Math.PI * 1.4, Math.PI * 1.6],
+        ["#84cc16", Math.PI * 1.6, Math.PI * 1.8],
+        ["#10b981", Math.PI * 1.8, Math.PI * 2.0]
+      ];
+      segs.forEach(([col, a0, a1]) => {
+        ctx.beginPath(); ctx.arc(cx, cy, r, a0, a1); ctx.strokeStyle = col; ctx.lineWidth = 14; ctx.lineCap = "round"; ctx.stroke();
+      });
+      const angle = Math.PI + (Math.max(0, Math.min(100, score)) / 100) * Math.PI;
+      const nx = cx + Math.cos(angle) * r, ny = cy + Math.sin(angle) * r;
+      ctx.beginPath(); ctx.arc(nx, ny, 8, 0, Math.PI * 2); ctx.fillStyle = "#ffffff"; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = "#0f172a"; ctx.stroke();
+    }
+
+    safeRun("renderPeakSignals", renderPeakSignals);
+    safeRun("renderFearGauge", () => renderFearGauge(9));
+    
+    function isCryptoAsset(it) {
+      if (!it) return true;
+      const sym = (it.symbol || "").toUpperCase();
+      return sym.includes("-USD") || ["BTC","ETH","SOL","BNB"].some(k => sym.startsWith(k));
+    }
+    function applyMarketContextVisibility() {
+      const it = state.selected || POOLS.crypto[0];
+      const cat = getMarketCategory(it);
+      const isCrypto = (cat === "crypto");
+      document.querySelectorAll(".crypto-only").forEach(el => el.classList.toggle("hidden", !isCrypto));
+
+      const fgTitle = document.getElementById("fgTitle");
+      const fgLabel = document.getElementById("fgLabelTxt");
+      const fgScore = document.getElementById("fgScoreTxt");
+      const fgHist = document.getElementById("fgHistoryBox");
+      const stripFear = document.getElementById("stripFear");
+
+      if (cat === "tw") {
+        if (fgTitle) fgTitle.textContent = "台股情緒與多空溫度參考（非加密貨幣 CMC）";
+        if (fgScore) fgScore.textContent = "—";
+        if (fgLabel) fgLabel.textContent = "待接台股大盤／融資融券來源";
+        if (stripFear) stripFear.textContent = "台股待接";
+        if (fgHist) fgHist.innerHTML = `<strong>台股情緒來源說明</strong><div class="sub" style="margin-top:6px;">• 目前已移除加密貨幣「恐懼貪婪 9」誤植。<br/>• 建議接入：台指期／加權均線乖離、外資買賣超、融資維持率與 VIX 台股替代指標。</div>`;
+        renderFearGauge(50);
+      } else if (cat === "us") {
+        if (fgTitle) fgTitle.textContent = "美股市場情緒與波動參考（CNN / VIX 預留）";
+        if (fgScore) fgScore.textContent = "—";
+        if (fgLabel) fgLabel.textContent = "待接 VIX／美股廣度來源";
+        if (stripFear) stripFear.textContent = "美股待接";
+        if (fgHist) fgHist.innerHTML = `<strong>美股情緒來源說明</strong><div class="sub" style="margin-top:6px;">• 目前已移除加密貨幣「恐懼貪婪 9」誤植。<br/>• 建議接入：VIX 恐慌指數、標普 500 站上 50 日線比例、美債殖利率與信用利差。</div>`;
+        renderFearGauge(50);
+      } else if (cat === "index" || cat === "macro") {
+        if (fgTitle) fgTitle.textContent = "跨市場／總經情緒參考";
+        if (fgScore) fgScore.textContent = "—";
+        if (fgLabel) fgLabel.textContent = "依利率與避險資產判讀";
+        if (stripFear) stripFear.textContent = "總經參考";
+        if (fgHist) fgHist.innerHTML = `<strong>總經指標說明</strong><div class="sub" style="margin-top:6px;">• 指數與總經商品不套用加密貨幣恐懼貪婪指數。<br/>• 建議觀察：10 年期美債殖利率、黃金與美元指數方向。</div>`;
+        renderFearGauge(50);
+      } else {
+        if (fgTitle) fgTitle.textContent = "CMC 加密貨幣恐懼與貪婪指數（快照）";
+        if (fgScore) fgScore.textContent = "9";
+        if (fgLabel) fgLabel.textContent = "極度恐懼";
+        if (stripFear) stripFear.textContent = "10 / 100";
+        if (fgHist) fgHist.innerHTML = `<strong>歷史數值與年度高低點</strong><div class="sub" style="margin-bottom:6px;">目前：9 / 100・極度恐懼・更新於 2026-12-23 06:08 UTC</div><div class="fg-row"><span>昨天</span><span class="pill-red">極度恐懼 - 9</span></div><div class="fg-row"><span>上週</span><span class="pill-red">極度恐懼 - 4</span></div><div class="fg-row"><span>上個月</span><span class="pill-red">極度恐懼 - 9</span></div><div class="fg-row"><span>年度高點 (Aug 27, 2026)</span><span class="pill-green">極度貪婪 - 82</span></div><div class="fg-row"><span>年度低點 (Dec 05, 2026)</span><span class="pill-red">極度恐懼 - 2</span></div>`;
+        renderFearGauge(9);
+      }
+
+      const box = document.getElementById("stockContextBox");
+      if (!box) return;
+      if (isCrypto) { box.classList.add("hidden"); return; }
+      const isTw = (it.symbol || "").endsWith(".TW");
+      box.classList.remove("hidden");
+      box.innerHTML = isTw
+        ? `<strong>台股市場脈絡（${it.en}）</strong><br/>• 加密貨幣的「牛市逃頂 30 項」與「永續資金費率」不適用於台股，已自動隱藏避免誤判。<br/>• 建議改看：大盤／權值股均線乖離、外資期現貨動向、ETF 折溢價與殖利率區間（可接本機 Python 抓取證交所／Yahoo 財經 JSON）。`
+        : `<strong>美股市場脈絡（${it.en}）</strong><br/>• 加密貨幣的「牛市逃頂 30 項」與「永續資金費率」不適用於美股，已自動隱藏避免誤判。<br/>• 建議改看：20/50/200 日均線支撐、財報與利率敏感度、VIX 波動度與投組曝險占比（可接本機 Python 抓取 JSON）。`;
+    }
+
+    async function loadLocalPythonFeed() {
+      try {
+        const res = await fetch("./market_feed.json?t=" + Date.now(), { cache: "no-store" });
+        if (!res.ok) return false;
+        const feed = await res.json();
+        if (feed.pools) {
+          Object.keys(feed.pools).forEach(k => { if (POOLS[k]) POOLS[k] = feed.pools[k]; });
+        }
+        if (typeof feed.fear_greed === "number") {
+          document.getElementById("stripFear").textContent = `${feed.fear_greed} / 100`;
+          const sEl = document.getElementById("fgScoreTxt"); if (sEl) sEl.textContent = String(feed.fear_greed);
+          renderFearGauge(feed.fear_greed);
+        }
+        document.getElementById("freshBadge").textContent = "本機 Python 同步";
+        document.getElementById("apiDot").className = "dot";
+        document.getElementById("lastSyncTxt").textContent = feed.updated_at || new Date().toLocaleTimeString("zh-TW", { hour12: false });
+        document.getElementById("chartSourceNote").textContent = "口徑：本機 Python 快取 (market_feed.json)";
+        const pm = document.getElementById("peakMetaSub");
+        if (pm && feed.peak_updated_at) {
+          pm.textContent = `指標命中率：${feed.peak_hits || "0 / 30"}・平均進度：${feed.peak_avg || "28.39%"}・更新時間：${feed.peak_updated_at}`;
+        }
+        state.selected = POOLS.watchlist[0];
+        renderCards(); renderChart(); renderV4(); renderPortfolio(); applyMarketContextVisibility();
+        return true;
+      } catch (_) { return false; }
+    }
+
+    safeRun("applyMarketContextVisibility", applyMarketContextVisibility);
+    loadLocalPythonFeed();
+    safeRun("renderLogs", renderLogs);
+    // 進站自動抓一次公開行情（失敗則保留快照，不卡畫面）
+    setTimeout(() => { fetchPublicApis().catch(() => {}); }, 400);
+  </script>
+</body>
+</html>

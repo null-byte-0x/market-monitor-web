@@ -1,0 +1,38 @@
+name: Update Market Feed
+
+on:
+  schedule:
+    # 每 30 分鐘自動執行一次（UTC 時間；GitHub Actions 免費版可能有幾分鐘排程浮動）
+    - cron: '*/30 * * * *'
+  workflow_dispatch: # 允許你在 GitHub 網頁手動按「Run workflow」測試
+
+permissions:
+  contents: write
+
+jobs:
+  update-feed:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Run market_fetcher.py
+        run: |
+          python market_fetcher.py
+
+      - name: Commit and push updated market_feed.json
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if [ -f market_feed.json ]; then
+            git add market_feed.json
+            git diff --staged --quiet || git commit -m "chore: auto update market_feed.json"
+            git push
+          else
+            echo "market_feed.json not found, skip commit"
+          fi

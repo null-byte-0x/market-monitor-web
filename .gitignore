@@ -1,0 +1,10 @@
+# 本機快取與隱私檔案（避免誤傳到公開 GitHub 倉庫）
+__pycache__/
+*.pyc
+apple_v18_cfg.json
+news_zh_cache.json
+crypto_daily_rank.json
+coin_icons/
+config.json
+.env
+*.bat
