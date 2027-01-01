@@ -1,5 +1,5 @@
 {
-  "updated_at": "2027-01-01 02:22:52 UTC",
+  "updated_at": "2027-01-01 09:59:43 UTC",
   "usd_to_twd": 32.42,
   "fear_greed": 19,
   "pools": {
@@ -9,8 +9,8 @@
         "en": "BTC / Bitcoin",
         "label": "比特幣",
         "role": "加密市場龍頭",
-        "price": 49216,
-        "pct": -3.28,
+        "price": 49439,
+        "pct": -2.77,
         "cur": "美元"
       },
       {
@@ -18,8 +18,8 @@
         "en": "ETH / Ethereum",
         "label": "以太幣",
         "role": "智慧合約核心資產",
-        "price": 1590.71,
-        "pct": -3.29,
+        "price": 1609.96,
+        "pct": -1.43,
         "cur": "美元"
       },
       {
